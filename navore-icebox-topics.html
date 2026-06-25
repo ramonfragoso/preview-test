@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Navore Icebox — Tasks by Topic</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f5f5f3;
+    color: #1a1a18;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+  .topbar h1 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111;
+  }
+  #rc {
+    font-size: 13px;
+    color: #888;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    background: #fff;
+    border: 1px solid #e0dfd8;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .controls input[type="text"] {
+    width: 100%;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    padding: 7px 11px;
+    border: 1px solid #d0cfc8;
+    border-radius: 7px;
+    background: #fafaf8;
+    color: #1a1a18;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .controls input[type="text"]:focus { border-color: #4a7fd4; }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .chip-row-label {
+    font-size: 11px;
+    color: #999;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-right: 4px;
+  }
+  .chip {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    padding: 4px 11px;
+    border-radius: 20px;
+    border: 1px solid #d0cfc8;
+    background: #f5f5f3;
+    color: #555;
+    cursor: pointer;
+    transition: all .12s;
+    user-select: none;
+  }
+  .chip:hover { border-color: #aaa; background: #ebebea; }
+  .chip.active { background: #e8f0fc; border-color: #4a7fd4; color: #1a4fa0; font-weight: 600; }
+
+  /* ── Topic block ── */
+  .topic { margin-bottom: 10px; }
+  .topic.hidden { display: none; }
+
+  .topic-hdr {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid #e0dfd8;
+    border-radius: 9px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .12s, background .12s;
+  }
+  .topic-hdr:hover { border-color: #bbb; background: #fafaf8; }
+  .topic-hdr.open { border-radius: 9px 9px 0 0; border-bottom-color: transparent; }
+
+  .topic-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+  .topic-name { font-size: 14px; font-weight: 700; color: #111; flex: 1; }
+  .topic-desc-inline { font-size: 12px; color: #888; flex: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topic-count { font-size: 12px; color: #999; white-space: nowrap; }
+  .topic-caret { font-size: 11px; color: #bbb; transition: transform .15s; flex-shrink: 0; }
+  .topic-caret.open { transform: rotate(90deg); }
+
+  /* ── Topic body ── */
+  .topic-body {
+    display: none;
+    background: #fff;
+    border: 1px solid #e0dfd8;
+    border-top: none;
+    border-radius: 0 0 9px 9px;
+    padding: 0 14px 12px;
+  }
+  .topic-body.open { display: block; }
+
+  /* ── Subgroup ── */
+  .subgroup { margin-top: 14px; }
+  .subgroup-hdr {
+    font-size: 11px;
+    font-weight: 700;
+    color: #aaa;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #ececea;
+    margin-bottom: 6px;
+  }
+
+  /* ── Task row ── */
+  .task-row {
+    border: 1px solid #ececea;
+    border-radius: 7px;
+    padding: 9px 12px;
+    margin-bottom: 5px;
+    background: #fafaf8;
+    transition: border-color .1s;
+  }
+  .task-row:hover { border-color: #ccc; }
+  .task-name { font-size: 13px; font-weight: 700; color: #111; margin-bottom: 3px; }
+  .task-desc { font-size: 12px; color: #555; line-height: 1.5; }
+  .task-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+
+  .tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .t-crit { background: #fde8e8; color: #a02020; border: 1px solid #f0b0b0; }
+  .t-high { background: #fef3da; color: #7a4c00; border: 1px solid #f5d68a; }
+  .t-med  { background: #e8f0fc; color: #1a4fa0; border: 1px solid #aac4f0; }
+  .t-low  { background: #f0f0ee; color: #777; border: 1px solid #ddd; }
+  .t-unset{ background: #f0f0ee; color: #aaa; border: 1px solid #e0dfd8; }
+
+  /* ── Empty state ── */
+  .empty-msg { text-align: center; font-size: 13px; color: #aaa; padding: 2rem 0; }
+
+  /* ── Footer ── */
+  .footer { text-align: center; font-size: 11px; color: #bbb; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="topbar">
+    <h1>Navore — Icebox by topic</h1>
+    <span id="rc">349 tasks across 12 topics</span>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="sq" placeholder="Search task names and descriptions…" />
+    <div class="chip-row">
+      <span class="chip-row-label">Priority</span>
+      <span class="chip active" data-p="all">All</span>
+      <span class="chip" data-p="Critical">Critical</span>
+      <span class="chip" data-p="High">High</span>
+      <span class="chip" data-p="Medium">Medium</span>
+      <span class="chip" data-p="Low">Low</span>
+      <span class="chip" data-p="Unset">Unset / none</span>
+    </div>
+  </div>
+
+  <div id="topics"></div>
+
+  <div class="footer">Navore Market · Icebox export · June 2026</div>
+
+</div>
+<script>
+const TOPICS = [
+  {
+    id:"skeleton",name:"Skeleton loading states",color:"#4a3aa7",
+    desc:"All skeleton screen implementations (M-series). Pure design-to-code, no logic changes.",
+    groups:[
+      {label:"Customer · Mobile",tasks:[
+        {sn:185,n:"M27.2: Search – category filter / delivery skeleton",p:"High",d:"Skeleton for search category filter and delivery view on consumer mobile."},
+        {sn:186,n:"M29.2: Search – pick up list skeleton",p:"High",d:"Skeleton for consumer mobile search pick up list."},
+        {sn:187,n:"M36.2: Home – no address, no sign-in skeleton",p:"High",d:"Skeleton for consumer mobile home (no address, not signed in)."},
+        {sn:188,n:"M23.2: Home – address, no sign-in skeleton",p:"High",d:"Skeleton for consumer mobile home (with address, not signed in)."},
+        {sn:279,n:"M37.2: Home – signed-in user skeleton",p:"High",d:"Skeleton for consumer mobile home (signed-in user)."},
+        {sn:280,n:"M38.2: Home – latest news skeleton",p:"High",d:"Skeleton for consumer mobile home latest news section."},
+        {sn:281,n:"M34.2: Producer profile – delivery skeleton",p:"High",d:"Skeleton for consumer mobile producer profile (delivery only)."},
+        {sn:229,n:"REFERENCE: Mobile skeleton animation",p:"High",d:"Figma reference for skeleton loading animation. Required before any skeleton implementation."},
+      ]},
+      {label:"Customer · Desktop",tasks:[
+        {sn:165,n:"M23: Home – address, no sign-in skeleton",p:"",d:"Skeleton for consumer desktop home (with address, not signed in)."},
+        {sn:189,n:"M27: Search – hidden filters list view skeleton",p:"High",d:"Skeleton for consumer desktop search (hidden filters, list view)."},
+        {sn:190,n:"M28: Search – filters shown list view skeleton",p:"High",d:"Skeleton for consumer desktop search (filters shown, list view)."},
+        {sn:191,n:"M29: Search – pick up list skeleton",p:"High",d:"Skeleton for consumer desktop search pick up list."},
+        {sn:192,n:"M30: Search – pick up filters skeleton",p:"High",d:"Skeleton for consumer desktop search pick up filters."},
+        {sn:193,n:"M34: Producer profile – delivery skeleton",p:"High",d:"Skeleton for consumer desktop producer profile (delivery only)."},
+        {sn:194,n:"M38: Straight From The Source – news page skeleton",p:"Medium",d:"Skeleton for 'Straight From The Source' news page on desktop."},
+        {sn:342,n:"M35: Product page skeleton (desktop + mobile)",p:"High",d:"Skeleton for product detail page on desktop and mobile."},
+        {sn:349,n:"M36: Landing page – not signed in skeleton",p:"High",d:"Skeleton for consumer desktop landing page (not signed in)."},
+      ]}
+    ]
+  },
+  {
+    id:"microinteractions",name:"Microinteractions",color:"#c0458a",
+    desc:"Animated interaction states from Figma (M-series): hover states, filter transitions, tap animations.",
+    groups:[
+      {label:"Customer · Mobile",tasks:[
+        {sn:152,n:"M11: Search – category filter microinteraction",p:"High",d:"Category filter microinteraction per Figma on consumer mobile search."},
+        {sn:154,n:"M13: My Account – menu microinteraction",p:"Medium",d:"My Account menu microinteraction per Figma."},
+        {sn:155,n:"M14: My Account – addresses microinteraction",p:"Medium",d:"My Account addresses microinteraction per Figma."},
+        {sn:156,n:"M15: My Account – edit address microinteraction",p:"High",d:"Edit address microinteraction per Figma."},
+        {sn:157,n:"M17: Producer profile – pick up selected microinteraction",p:"High",d:"Producer profile pick up selected microinteraction per Figma."},
+        {sn:334,n:"M16: My Account – order received microinteraction",p:"Low",d:"Order received microinteraction per Figma."},
+      ]},
+      {label:"Customer · Desktop",tasks:[
+        {sn:251,n:"M9: Search – filter on/off microinteraction",p:"",d:"Filter on/off microinteraction for consumer desktop search."},
+        {sn:271,n:"M6: Search – filter on/off microinteraction",p:"High",d:"Filter on/off microinteraction for consumer desktop (Figma reference attached)."},
+        {sn:332,n:"M2: Icons microinteraction",p:"Low",d:"Icon microinteraction for consumer desktop per Figma."},
+        {sn:333,n:"M3: Image microinteraction",p:"High",d:"Image microinteraction for consumer desktop per Figma."},
+      ]}
+    ]
+  },
+  {
+    id:"design-system",name:"Design system / token updates",color:"#1baf7a",
+    desc:"DE-series: color token rollouts, button states, label contrast, touch targets, accessibility icon colors.",
+    groups:[
+      {label:"Producer · Desktop",tasks:[
+        {sn:326,n:"DE1: Color tokenology – UI Kit",p:"High",d:"Apply updated color palette across all producer desktop components per Figma."},
+        {sn:327,n:"DE2: Buttons and links – new focused state",p:"High",d:"New 'focused' state for buttons. Updated hover states."},
+        {sn:144,n:"DE3: Components – label contrast",p:"Medium",d:"Darker shades for green, orange, red labels to improve contrast."},
+        {sn:51,n:"DE4: Add Product overlay increase",p:"Low",d:"Increased overlay on Add Product screen per Figma."},
+        {sn:145,n:"DE5: Add Product 2 – icon contrast",p:"Low",d:"Icon color changed to improve contrast on Add Product 2."},
+        {sn:299,n:"DE: Add Product – Wholesale icon (×6 duplicate tickets #299–304)",p:"",d:"Icon color updated for contrast on Add Product – Wholesale. All 6 tickets are the same change."},
+      ]},
+      {label:"Producer · Mobile",tasks:[
+        {sn:328,n:"DE8: Labels – darker contrast shades",p:"High",d:"Darker shades for green, orange, red labels on producer mobile."},
+        {sn:329,n:"DE9: Buttons and links – new focused state",p:"High",d:"New 'focused' state for buttons. Updated hover states."},
+        {sn:330,n:"DE10: UI Kit – tokenology",p:"High",d:"Color palette update for all producer mobile components. Ecru values changed."},
+        {sn:331,n:"DE11: Touch targets",p:"High",d:"Apply minimum touch target sizes to interactive elements across producer mobile."},
+        {sn:52,n:"DE6: Wholesale groups – icon contrast",p:"Low",d:"Icon color changed to improve contrast on wholesale group creation."},
+        {sn:146,n:"DE7: Home – icon contrast",p:"Low",d:"Icon color changed to improve contrast on producer home."},
+      ]},
+      {label:"Customer · Desktop",tasks:[
+        {sn:147,n:"DE12: UI Kit – tokenology",p:"High",d:"Update color palette across all consumer desktop components per Figma."},
+        {sn:148,n:"DE14: Date picker – selected number color",p:"Medium",d:"Selected date number color: white → dark green."},
+      ]},
+      {label:"Customer · Mobile",tasks:[
+        {sn:149,n:"DE16: UI Kit",p:"High",d:"Color palette update for consumer mobile components."},
+        {sn:151,n:"DE17: Buttons and links – new focused state",p:"High",d:"New 'focused' state for buttons. Updated hover states."},
+        {sn:246,n:"DE19: Date picker – selected number color",p:"Low",d:"Selected date number color: white → dark green on consumer mobile."},
+        {sn:247,n:"DE20: Icons – accessibility color",p:"High",d:"Change icon fill from Ecru White to Ecru Grey 500 across consumer mobile for accessibility."},
+      ]}
+    ]
+  },
+  {
+    id:"figma-gaps-producer",name:"Figma gaps – Producer app",color:"#eb6834",
+    desc:"Screens that don't match Figma: wrong spacing, colors, radii, missing elements. Visual alignment only.",
+    groups:[
+      {label:"Producer · Desktop · Auth / Account",tasks:[
+        {sn:102,n:"Create account – wrong input padding",p:"Low",d:"Wrong input padding on producer desktop create account screen."},
+        {sn:103,n:"Login 'Hello again' – wrong container color",p:"Low",d:"Wrong container color on the 'hello again' login screen."},
+        {sn:104,n:"Forgot password – wrong color, missing icon container",p:"Low",d:"Wrong container color and missing icon container."},
+        {sn:105,n:"Check your email – wrong color, missing icon",p:"Low",d:"Wrong container color and missing icon container."},
+        {sn:106,n:"Reset password – doesn't match Figma",p:"Low",d:"Screen doesn't match Figma file."},
+        {sn:107,n:"Reset password success – modal doesn't match Figma",p:"Low",d:"Modal doesn't match Figma file."},
+      ]},
+      {label:"Producer · Desktop · Navigation / Menu",tasks:[
+        {sn:101,n:"Footer – social media icons misaligned",p:"Low",d:"Social media icons not aligned in footer."},
+        {sn:108,n:"K12: Dashboard – missing reports container, FAQ not aligned",p:"Medium",d:"Missing reports container. 'Need more help' and 'FAQ' not aligned."},
+        {sn:109,n:"Menu – profile: missing username, role misplaced",p:"Low",d:"Missing username. Role display placement incorrect."},
+        {sn:110,n:"Menu search – missing multiply blur effect",p:"Medium",d:"Missing multiply blur effect on search function."},
+        {sn:111,n:"Menu search – wrong container padding",p:"Low",d:"Wrong container padding in menu search."},
+        {sn:112,n:"K11: Orders menu – 'Home' stays selected, products row misaligned",p:"Medium",d:"'Home' menu item stays selected when 'Orders' is chosen."},
+        {sn:113,n:"K56: Master calendar – dropdown wrong state",p:"Low",d:"Wrong state for dropdown button when pressed. Wrong delete button stroke."},
+        {sn:253,n:"Account settings – missing notifications container",p:"",d:"Missing 'customize notifications' container in account settings."},
+        {sn:314,n:"K1: Bottom save bar should be fixed to screen",p:"Medium",d:"Bottom save bars (e.g. 'save product') should be fixed to the screen."},
+      ]},
+      {label:"Producer · Desktop · Products",tasks:[
+        {sn:64,n:"D62: Product page – missing content line, wrong spacing",p:"Low",d:"Missing content line below header. Wrong spacing between product image and content."},
+        {sn:232,n:"L24: Add new recipe – missing stroke, wrong button sizes",p:"Low",d:"Missing container stroke. Wrong size on add-more and add-steps buttons."},
+        {sn:260,n:"Order tools – Harvest: missing padding, buttons, containers",p:"Low",d:"Missing padding, page name, buttons, search bar container, select-all checkbox, total alignment."},
+        {sn:261,n:"Order tools – Pre-packing: missing container, wrong alignment",p:"Low",d:"Missing container below search bar. Total not right-aligned. Missing 'Orders' label."},
+        {sn:284,n:"Product list arrows – not noticeable enough",p:"High",d:"Producers say navigation arrows in the product list are hard to see."},
+        {sn:308,n:"Orders – all filters: wrong delete button stroke",p:"Low",d:"Wrong 'delete' button stroke color in all filters dropdowns."},
+        {sn:309,n:"Orders calendar – Apply button misplaced",p:"Low",d:"'Apply' button in the orders calendar is not positioned correctly."},
+        {sn:310,n:"Order status change – missing confirmation modal",p:"Low",d:"Missing confirmation modal when changing order status."},
+        {sn:312,n:"K5: Create new product – wrong bg, spacing, stroke",p:"Low",d:"Wrong background color, spacing, missing container stroke, wrong thumbnail select."},
+        {sn:313,n:"L23: Create new product details – wrong bg, missing stroke",p:"Low",d:"Wrong background color, missing container stroke, missing track inventory content."},
+        {sn:315,n:"K3: News edit post – missing bottom margin",p:"Low",d:"No margin on bottom button on news edit post screen."},
+        {sn:316,n:"Users – dropdown wrong state, wrong delete stroke",p:"Low",d:"Dropdown wrong state style when pressed. Wrong delete button stroke in users section."},
+        {sn:317,n:"Users info – bottom buttons should be fixed",p:"Low",d:"Bottom buttons should be fixed to screen."},
+      ]},
+      {label:"Producer · Desktop · Orders & Delivery",tasks:[
+        {sn:114,n:"K55: Delivery plans – wrong button padding",p:"Medium",d:"Wrong padding on 'add delivery plan' top button."},
+        {sn:115,n:"L27: Add delivery plan – 'Clear calendar' wrong weight",p:"Low",d:"'Clear calendar' button text has wrong font weight."},
+        {sn:116,n:"L25: Pick up locations – wrong button padding",p:"Low",d:"Wrong padding on 'add pick up location' button."},
+        {sn:117,n:"K4: Store settings – missing stroke, wrong bg",p:"Medium",d:"Missing container stroke. Container has different background color."},
+        {sn:118,n:"K2: News – wrong spacing between profile pic and post",p:"Low",d:"Wrong spacing between profile picture and post text in published news."},
+        {sn:120,n:"Delivery manager – radio button, fixed container, breakpoint",p:"Low",d:"Radio button positioning wrong. 'Finished organizing' container not fixed to bottom."},
+        {sn:121,n:"Truck loading – missing buttons, wrong dropdown",p:"Low",d:"Missing buttons on top. Missing container below search bar. Wrong 'choose user' dropdown."},
+        {sn:222,n:"Orders tools – missing sort button, incomplete design",p:"Medium",d:"Missing sort by button and other content for a complete design review."},
+        {sn:311,n:"L22: Add pick up location – 'Clear calendar' wrong weight",p:"Low",d:"'Clear calendar' button text has wrong font weight."},
+      ]},
+      {label:"Producer · Mobile · Auth / Home",tasks:[
+        {sn:319,n:"Home – wrong font type for 'Local, simplified'",p:"Low",d:"Wrong font type for 'Local, simplified' text on producer mobile home."},
+        {sn:320,n:"Create account – wrong input spacing",p:"Low",d:"Wrong spacing between inputs on create account screen."},
+        {sn:321,n:"Forgot password – wrong button style",p:"Low",d:"Wrong button style on forgot password screen."},
+        {sn:322,n:"Reset password – wrong button style",p:"Low",d:"Wrong button style on reset password screen."},
+        {sn:323,n:"Custom dashboard – missing header, wrong layout",p:"Low",d:"Missing header. Search bar wrong position. Missing container. Item titles misaligned."},
+        {sn:153,n:"Home – right-side elements misaligned",p:"Low",d:"Elements on the right side of producer home page are not aligned."},
+      ]},
+      {label:"Producer · Mobile · Orders & Operations",tasks:[
+        {sn:129,n:"Order filters – delete button wrong stroke color",p:"Low",d:"'Delete' button has wrong stroke color in order filters."},
+        {sn:130,n:"Daily harvest list – product weight misaligned",p:"Low",d:"Product weight wrongly aligned inside product containers."},
+        {sn:131,n:"Daily harvest list status – buttons wrong order, missing items",p:"Low",d:"Bottom buttons in wrong order. 'Order' missing three-dot button. 'Move to date' disabled incorrectly."},
+        {sn:132,n:"Daily pre-packing list pending – missing title, wrong input size",p:"Low",d:"Missing 'Orders' title. 'Assigned to' input wrong size. Bottom buttons wrong order."},
+        {sn:133,n:"Harvest list – move to other day modal line",p:"Low",d:"Wrong line on top of modal."},
+        {sn:134,n:"Packing list labels – wrong line size before 'Total'",p:"Low",d:"Wrong size line before 'Total' in packing list labels."},
+        {sn:267,n:"Orders list – missing top button, odd spacing",p:"Low",d:"Missing top button. Odd spacing between items in orders list."},
+      ]},
+      {label:"Producer · Mobile · Delivery",tasks:[
+        {sn:135,n:"Daily delivery routes – route text misaligned",p:"Medium",d:"Route text wrongly aligned on daily delivery routes screen."},
+        {sn:136,n:"Move route – selected routes need green stroke",p:"Low",d:"Selected routes should have a green stroke."},
+        {sn:137,n:"Move route modal – wrong line on top",p:"Low",d:"Wrong line on top of modal."},
+        {sn:138,n:"Route 1 – missing bottom container",p:"Low",d:"Missing bottom container with route info."},
+        {sn:139,n:"Loading trucks – route title and orders misaligned",p:"Low",d:"Route title and order count wrongly aligned. Extra empty container on the page."},
+        {sn:140,n:"Delivery cart modal – wrong line on top",p:"Low",d:"Wrong line on top of modal."},
+        {sn:141,n:"Route 1 details – Orders container doesn't match Figma",p:"Low",d:"'Orders' container different from Figma design."},
+      ]},
+      {label:"Producer · Mobile · Storefront / Settings",tasks:[
+        {sn:143,n:"Storefront settings – public profile: wrong spacing",p:"Medium",d:"Wrong spacing between picture and producer name. Wrong left spacing for tags."},
+        {sn:233,n:"Order settings – add delivery plan: missing options",p:"Low",d:"Missing 'add by location' and 'draw on map' options. 'Clear calendar' wrong font weight."},
+        {sn:234,n:"Order settings – add pick up location: 'Clear calendar' wrong weight",p:"Low",d:"'Clear calendar' button text has wrong font weight."},
+        {sn:235,n:"Storefront settings – header line, save button placement",p:"Low",d:"Remove line between header and 'Store info'. 'Save changes' should be inside last container."},
+        {sn:236,n:"Storefront settings – add new recipe: spacing, alignment",p:"Low",d:"Last input wrong spacing. 'Ingredients' container first input not aligned with close button."},
+        {sn:237,n:"Media – add new photo: missing 'take a picture' input",p:"Low",d:"Missing 'take a picture' input. Photo adding via mobile was not working."},
+        {sn:238,n:"Media – add new post: missing input, wrong stroke",p:"Medium",d:"Missing 'Take photo' input. 'Upload image' container has wrong stroke color."},
+        {sn:262,n:"Order settings – add harvest group: header line, wrong icon",p:"Low",d:"Remove line between header and group name. Wrong icon on 'add group products' button."},
+        {sn:263,n:"Order settings – add pre-packing group: same as above",p:"Low",d:"Remove line between header and group name. Wrong icon on 'add group products' button."},
+        {sn:264,n:"Order settings – add harvest group (duplicate of #262)",p:"Low",d:"Same as #262."},
+        {sn:265,n:"Order settings – master calendar: missing containers",p:"Medium",d:"Remove line between header and 'Master Calendar'. Missing Delivery and Pickup containers."},
+        {sn:266,n:"Master calendar week view – selected number color, missing switch",p:"Medium",d:"Selected number has wrong color. Missing 'switch to day' toggle."},
+        {sn:268,n:"Storefront settings – wrong padding, save button placement",p:"Low",d:"Wrong padding inside containers. 'Save changes' button should be inside last container."},
+        {sn:269,n:"Storefront settings – recipes: wrong background, missing divider",p:"Low",d:"Wrong background color. Missing divider."},
+        {sn:270,n:"Storefront settings – add new recipe: save button placement",p:"Low",d:"'Save recipe' button should be inside last container."},
+        {sn:142,n:"My Account – add new user: missing divider, wrong spacing",p:"Low",d:"Missing divider on top. Wrong spacing between first and second input."},
+      ]}
+    ]
+  },
+  {
+    id:"figma-gaps-customer",name:"Figma gaps – Customer app",color:"#2a78d6",
+    desc:"Screens that don't match Figma on the customer side: spacing, radii, wrong components. Visual alignment only.",
+    groups:[
+      {label:"Customer · Desktop · Home / Auth",tasks:[
+        {sn:54,n:"D82: Home (no sign-in) – border radius, CTA hover, button height",p:"Low",d:"Wrong border radius on 'Top Navore Producers' images, wrong CTA hover, incorrect button height."},
+        {sn:55,n:"D83: Sign up – 'Join Navore': stroked square, button sizes",p:"Low",d:"Container with stroked square near close button. Google/Facebook buttons differ from email button."},
+        {sn:56,n:"D81: Sign up – 'Create an account': stroked square, no email validation",p:"Low",d:"Stroked square near close button. No email validation feedback. Wrong password font weight."},
+        {sn:57,n:"D80: 'Not yet in your area' modal overlaps previous modal",p:"Medium",d:"Modal opens on top of previous modal instead of replacing it."},
+        {sn:58,n:"D79: Tutorial modal – padding, missing steps",p:"High",d:"Text inside tutorial modal not visually harmonious. Missing some steps — needs client confirmation."},
+        {sn:59,n:"D78: Forgot password 'Check your inbox' – missing icon background",p:"Low",d:"Missing background for the icon on the 'Check your inbox' state."},
+        {sn:60,n:"D77: Forgot password 'Reset password' – doesn't match Figma",p:"Low",d:"Page doesn't match the Figma file."},
+        {sn:61,n:"D71: Forgot password success – doesn't match Figma",p:"Low",d:"Page doesn't match the Figma file."},
+        {sn:338,n:"X90: Home address field doesn't carry over from sign-up modal",p:"Medium",d:"Address entered during sign-up doesn't populate the home page address field."},
+      ]},
+      {label:"Customer · Desktop · Search",tasks:[
+        {sn:202,n:"D3: Search pick up list – close map, responsive category box",p:"Low",d:"No way to close the map. Categories box not responsive. Wrong image radius. Missing 'search here' button."},
+        {sn:203,n:"D2: Search pick up filters – missing divider, wrong margin",p:"Low",d:"Missing divider. Wrong image radius. Wrong margin between title and map."},
+        {sn:294,n:"D68: Search pick up map – wrong padding, wrong hover",p:"Low",d:"Wrong padding on title inside container. Wrong hover state for 'show list' button."},
+        {sn:295,n:"D69: Search – hidden filters list view: radius, spacing",p:"Low",d:"Wrong image radius. Wrong title spacing. Wrong padding on title inside container."},
+        {sn:296,n:"D67: Search – hidden filters grid view: radius, spacing",p:"Low",d:"Wrong image radius. Wrong title spacing. Wrong padding."},
+        {sn:297,n:"D66: Search – filters shown list view: radius, distance label",p:"Low",d:"Wrong image radius. Wrong title spacing. Wrong padding. Distance label different per card."},
+        {sn:298,n:"D65: Producer profile – only delivery categories: button, list, radius",p:"Low",d:"Wrong button stroke. Wrong categories side list. Wrong image radius. Wrong spacing."},
+      ]},
+      {label:"Customer · Desktop · Producer profile / Buying",tasks:[
+        {sn:62,n:"D64: Pick up buying process – 'confirm where' button spacing",p:"Low",d:"Wrong 'confirm where' button spacing."},
+        {sn:63,n:"D63: Pick up buying process – 'confirm when' button spacing",p:"Low",d:"Wrong 'confirm when' button spacing."},
+        {sn:65,n:"D61: Producer – drop cart: product number not centered, wrong stroke",p:"Low",d:"Product number not centered. Stroke color different from design."},
+        {sn:66,n:"D60: My carts – missing close button background",p:"Low",d:"Missing 'close' button background."},
+        {sn:67,n:"D59: My carts V2 – missing close bg, wrong bar",p:"Low",d:"Missing 'close' button background. Progress bar wrong color/width/spacing."},
+        {sn:68,n:"D58: Cart upselling – trash icon, add button, cart button",p:"Low",d:"Trash icon misaligned. Wrong add button hover state. Wrong 'add to cart' button style."},
+        {sn:69,n:"D54: Checkout delivery – wrong toggle, wrong summary spacing",p:"Medium",d:"Wrong toggle color and content. Wrong Summary spacing, font weight, and image sizing."},
+        {sn:70,n:"D53: Delete product from cart – missing hover",p:"Medium",d:"Missing hover state on delete button."},
+        {sn:71,n:"D52: Producer profile About – wrong image container size",p:"Low",d:"Wrong image container size."},
+        {sn:72,n:"D49: Producer profile gallery – wrong image radius",p:"Low",d:"Wrong image container radius."},
+        {sn:73,n:"D48: Pick up news – wrong spacing between profile and image",p:"Medium",d:"Wrong spacing between profile info and image."},
+        {sn:293,n:"D70: 'Straight from the source' – title spacing, post padding",p:"Low",d:"Wrong title spacing from header. Wrong post container padding."},
+        {sn:228,n:"D84: Recipe list – should show 4 recipes, not 3",p:"Medium",d:"With 4 recipes, page only shows 3 and requires 'view more' click."},
+      ]},
+      {label:"Customer · Desktop · My Account",tasks:[
+        {sn:74,n:"D45: Address edit – wrong input spacing",p:"Low",d:"Wrong spacing between inputs."},
+        {sn:75,n:"D51: Delete address – 'Yes' button missing hover",p:"Low",d:"'Yes' button missing hover state."},
+        {sn:76,n:"D51: Favorites – Producers: wrong image radius",p:"Medium",d:"Wrong image container radius in favorites producers."},
+        {sn:227,n:"D50: Favorites – Products: wrong radius, wrong spacing",p:"Medium",d:"Wrong image radius. Wrong spacing between tag and product info."},
+        {sn:44,n:"P1: Order details – sticky order summary column",p:"Low",d:"'Your order summary' column should stick to the right while scrolling."},
+        {sn:184,n:"Footer – 'View Profile' modal: large space above",p:"",d:"Large space above the profile modal in the footer."},
+      ]},
+      {label:"Customer · Mobile · Home / Auth",tasks:[
+        {sn:80,n:"02: Home – no sign-in: wrong spacing, location, padding",p:"High",d:"Wrong spacing between components, wrong location component, wrong padding."},
+        {sn:81,n:"Walkthrough step 1 – left arrow not needed",p:"Low",d:"Left arrow not needed on first walkthrough step."},
+        {sn:82,n:"Forgot password email – wrong button",p:"Low",d:"Wrong button style."},
+        {sn:83,n:"Forgot password reset – doesn't match Figma",p:"Low",d:"Screen doesn't match Figma."},
+        {sn:84,n:"Walkthrough step 4 – missing left arrow",p:"Low",d:"Missing left arrow on last walkthrough step."},
+        {sn:177,n:"Y31: Home signed-in – wrong hero, padding, spacing",p:"Low",d:"Wrong banner hero size, wrong location component, wrong padding, wrong spacing across sections."},
+        {sn:257,n:"Home – change address: wrong padding",p:"Medium",d:"Wrong padding on button and set up locations."},
+        {sn:339,n:"Y30: Universal Polish – different margin from rest of screen",p:"High",d:"Different margin from rest of screen across consumer mobile. Figma link updated."},
+        {sn:230,n:"Universal Polish – content dividers missing margins",p:"Low",d:"Content dividers are missing margins."},
+      ]},
+      {label:"Customer · Mobile · Search",tasks:[
+        {sn:85,n:"Search filters – no results: wrong spacing",p:"Medium",d:"Wrong spacing between 'delete filters' and title."},
+        {sn:86,n:"Search pick up list – wrong spacing",p:"Medium",d:"Wrong spacing between 'delete filter' button and search results image."},
+        {sn:158,n:"Search – end of categories list: missing padding",p:"Low",d:"Last category in horizontal scroll is too close to screen edge."},
+        {sn:258,n:"Search filters – delivery days: header not centered",p:"Low",d:"Header not centered. Wrong margin distance."},
+      ]},
+      {label:"Customer · Mobile · Producer profile",tasks:[
+        {sn:87,n:"Producer profile – single product: wrong description spacing",p:"Medium",d:"Wrong spacing in description section."},
+        {sn:88,n:"O1: Producer profile – product added to cart: button container",p:"High",d:"'View cart' button should be inside a container."},
+        {sn:178,n:"Y37: Producer profile – only delivery: wrong spacing",p:"Low",d:"Wrong location component. Wrong spacing between profile pic and name. Wrong category spacing."},
+        {sn:305,n:"K8: Producer profile About – wrong spacing around image",p:"High",d:"Wrong spacing between tags and image. Wrong spacing between 'About the product' and image."},
+        {sn:306,n:"Producer profile – news share modal: wrong icon size",p:"Low",d:"Wrong icon size in news share modal."},
+      ]},
+      {label:"Customer · Mobile · Checkout / Cart",tasks:[
+        {sn:89,n:"Checkout delivery – confirm address: wrong alignment",p:"Medium",d:"Location component wrong alignment and spacing."},
+        {sn:90,n:"Checkout delivery – add new address: top button wrong size",p:"Low",d:"Top button wrong size."},
+        {sn:91,n:"Checkout – add payment method: top button wrong size",p:"Low",d:"Top button wrong size."},
+        {sn:97,n:"Checkout delivery – wrong spacing on profile picture",p:"Low",d:"Wrong spacing on profile picture."},
+        {sn:307,n:"My carts – wrong spacing, wrong image shape",p:"Medium",d:"Wrong spacing between content and top container. Wrong image shape."},
+      ]},
+      {label:"Customer · Mobile · My Account",tasks:[
+        {sn:92,n:"My Account – orders pick up: elements misplaced, missing content",p:"Medium",d:"Elements misplaced on screen. Missing content."},
+        {sn:93,n:"My Account – menu: wrong padding between items",p:"Medium",d:"Wrong padding between menu items."},
+        {sn:95,n:"My Account – add/edit address: wrong header icon",p:"Low",d:"Header: wrong icon size and alignment."},
+        {sn:96,n:"My Account – payment methods: button not aligned",p:"Low",d:"Button not aligned with bottom of page."},
+        {sn:124,n:"Favorites – items show name only, not image",p:"Low",d:"Liked products/recipes only show the name instead of image and details as shown in Figma."},
+      ]}
+    ]
+  },
+  {
+    id:"wholesale",name:"Wholesale feature",color:"#c88000",
+    desc:"Wholesale customer and producer flows: storefront pricing, messaging, address sync, checkout, account screens.",
+    groups:[
+      {label:"Both · Desktop + Mobile",tasks:[
+        {sn:242,n:"Messages – wholesale full flow (bare bones exist)",p:"",d:"Wholesale messaging full flow to be built. Customers should be able to message any vendor."},
+        {sn:285,n:"Messages – wholesale full flow (duplicate)",p:"",d:"Duplicate: same wholesale messaging task."},
+        {sn:164,n:"Producer – wholesale customer addresses don't sync",p:"Medium",d:"Customer addresses added before being linked don't appear on the producer side."},
+        {sn:150,n:"Wholesale customer: how to request / search producers",p:"",d:"Unclear how wholesale customers request from producer storefronts and search for wholesale producers."},
+      ]},
+      {label:"Customer · Desktop",tasks:[
+        {sn:221,n:"H76: Storefront – wrong default tab, wrong pricing",p:"",d:"Wholesale customers should land on the wholesale tab by default. Pricing not showing correctly."},
+        {sn:23,n:"Wholesale storefront flow & pricing – general",p:"Medium",d:"Wholesale customers see general pricing instead of their special pricing."},
+        {sn:223,n:"V3: My Account Settings – add telephone, bio, communication",p:"",d:"Settings screen missing: telephone, bio, preferred communication section."},
+        {sn:241,n:"V2: My Account – add/edit address: header, preferred delivery",p:"Unset",d:"Add/edit address screen needs address header and preferred delivery days/hours."},
+      ]},
+      {label:"Customer · Mobile",tasks:[
+        {sn:19,n:"V1: WS Customer – vendor storefront scrolling",p:"High",d:"Customers cannot scroll to the news section on mobile producer storefronts."},
+        {sn:20,n:"My Account – My Vendors section",p:"Unset",d:"Need to build My Vendors section including 'latest update' timestamp."},
+        {sn:207,n:"V1: My Account – add/edit address screen",p:"",d:"Screen exists but needs dev update: address header and preferred delivery days/hours."},
+        {sn:209,n:"My Account – My Vendors: missing 'latest update' section",p:"",d:"Vendors section exists but missing the 'latest update' timestamp."},
+        {sn:210,n:"B09: My Account – Settings",p:"",d:"Mobile wholesale customer account settings screen needs content."},
+        {sn:347,n:"WS Home – missing top producers, wrong location component",p:"Medium",d:"Missing top producers and products. Wrong location component. 'Load more' too close to footer."},
+        {sn:348,n:"WS Menu – wrong spacing between items",p:"Medium",d:"Wrong spacing between menu items on wholesale consumer mobile menu."},
+      ]},
+      {label:"Producer · Desktop + Mobile",tasks:[
+        {sn:5,n:"J1: New wholesale customer notification",p:"Low",d:"Producers should receive a notification when a wholesale customer sends a request."},
+        {sn:16,n:"Wholesale price list download – button does nothing",p:"",d:"'Download price list' button on wholesale tab does nothing."},
+        {sn:211,n:"Wholesale price list – duplicate",p:"",d:"Duplicate: same wholesale price list download bug."},
+        {sn:31,n:"QA: Add wholesale customer – double loading message",p:"Low",d:"Two loading messages appear simultaneously when saving a new wholesale user on mobile."},
+        {sn:32,n:"QA: Add wholesale customer – page loads forever on mobile",p:"Medium",d:"Saving a new wholesale user on mobile causes infinite loading state."},
+        {sn:195,n:"Wholesale checkout – delivery date icon misplaced",p:"",d:"Delivery date icon is in the wrong position on the wholesale checkout screen."},
+        {sn:172,n:"Producer first sign-up – plan selection (basic vs wholesale)",p:"High",d:"On first sign up, producers must be prompted to select between Basic and Wholesale plan."},
+      ]}
+    ]
+  },
+  {
+    id:"search",name:"Search & discovery",color:"#178b8b",
+    desc:"Search behavior, filters, address handling, keyword sensitivity, and result accuracy.",
+    groups:[
+      {label:"Customer · Both",tasks:[
+        {sn:161,n:"Search – singular/plural keyword insensitivity ('lemon' vs 'lemons')",p:"Medium",d:"Search should handle plurals and category searches."},
+        {sn:218,n:"Load time – optimize customer site performance",p:"Medium",d:"Review code for load time optimization on the customer-facing site."},
+        {sn:278,n:"QA: Search page takes too long to load",p:"",d:"The search page takes a while to load after clicking the search icon."},
+      ]},
+      {label:"Customer · Desktop",tasks:[
+        {sn:6,n:"LP: Search results show wrong mode (pickup shows delivery options)",p:"High",d:"Pickup search shows delivery options and vice versa."},
+        {sn:12,n:"F56: Storefront – 'items that match' shown when it shouldn't",p:"Medium",d:"After filtering by date and selecting a producer, 'items that match' still shows."},
+        {sn:49,n:"Address search – saved address should appear first in dropdown",p:"Medium",d:"Saved addresses should appear first in the address dropdown."},
+        {sn:128,n:"Pick up map – not centered on user's address on load",p:"Medium",d:"Pick up map doesn't center on user's address on first load."},
+        {sn:200,n:"H40: Search – category filter shows wrong products",p:"Low",d:"Applying 'dairy & eggs' category filter shows unrelated products."},
+        {sn:204,n:"J7: Search – results don't update on address change (FIXED)",p:"Critical",d:"MARKED AS FIXED. Search results didn't update when address was changed."},
+        {sn:344,n:"B99: Search – no results for San Diego addresses",p:"High",d:"San Diego addresses consistently return no producer results despite producers existing."},
+        {sn:26,n:"Customer survey – search not keyword sensitive",p:"Medium",d:"Search doesn't handle plurals or category variations."},
+        {sn:27,n:"Customer survey mobile – search issues",p:"High",d:"Search resets after each use on mobile (iPhone/Android). Confirmed broken on multiple devices."},
+      ]},
+      {label:"Customer · Mobile",tasks:[
+        {sn:37,n:"Paused: Delivery search results – under investigation",p:"Medium",d:"Paused – client and Kate reviewing delivery search result issues."},
+      ]},
+      {label:"Producer · Desktop",tasks:[
+        {sn:206,n:"QA: Product list – categories filter not working",p:"High",d:"Applying a category filter in the producer product list does not work."},
+        {sn:216,n:"QA: History Customer – search bar not working",p:"Medium",d:"Search bar in Producer > Account > History Customer does not work."},
+      ]}
+    ]
+  },
+  {
+    id:"notifications",name:"Notifications & alerts",color:"#9b3db3",
+    desc:"In-app and email/SMS notification bugs and missing notifications — customer and producer side.",
+    groups:[
+      {label:"Customer · Both",tasks:[
+        {sn:2,n:"Order delivered – disable notification temporarily",p:"Unset",d:"Disable delivery completion notification temporarily – producers mark orders late."},
+        {sn:255,n:"Out of stock – email + SMS notification to customer",p:"",d:"When producer marks item as out of stock, customer should receive email+SMS with cancel option."},
+        {sn:13,n:"N8: Notification missing for pack size change",p:"Low",d:"Customer doesn't receive notification when producer fulfills with a pack size change."},
+        {sn:15,n:"L34: Delivered notification missing",p:"Low",d:"Customers don't receive 'It's here!' delivery notification."},
+        {sn:4,n:"Customer: notification link – blank order summary page",p:"High",d:"SMS notification link opens blank order summary page in browser."},
+        {sn:45,n:"V78: Messages alert – click takes to wrong page",p:"Low",d:"Clicking a message in notification popup takes user to notifications page, not the message."},
+        {sn:3,n:"Customer Notifications: survey – links to empty page",p:"Low",d:"'How was your order' survey link leads to account with no data on dev."},
+        {sn:282,n:"Customer survey – notification link, response tracking unclear",p:"Medium",d:"Survey notification works but responses may not be tracked. Needs investigation."},
+      ]},
+      {label:"Producer · Both",tasks:[
+        {sn:231,n:"Notification of review – producer not notified",p:"Low",d:"Producers should receive a notification when a customer leaves a review."},
+        {sn:119,n:"Home 'you've got delivery' – counts routes, not orders",p:"High",d:"'You've got X orders to deliver' shows the number of routes instead of total orders."},
+      ]}
+    ]
+  },
+  {
+    id:"harvest-packing-delivery",name:"Harvest, packing & delivery tools",color:"#3b8a3b",
+    desc:"Producer operational tools: harvest lists, pre-packing, packing, daily delivery routes, fulfillment.",
+    groups:[
+      {label:"Producer · Both",tasks:[
+        {sn:53,n:"Pre-packing product missing from list",p:"Critical",d:"Products don't appear on pre-packing list despite being in the same pre-packing group."},
+        {sn:291,n:"Harvest list – partial fill allocation only works for one product",p:"Critical",d:"Allocation only works for one product. All other partially filled products can't be adjusted."},
+        {sn:173,n:"Log order – custom item missing from harvest/packing lists",p:"High",d:"Orders with custom items don't appear on harvest, pre-packing, or packing list."},
+        {sn:166,n:"PDF harvest list",p:"High",d:"Build harvest list PDF per Figma design."},
+        {sn:167,n:"PDF pre-packing list",p:"High",d:"Build pre-packing list PDF per Figma design."},
+        {sn:168,n:"PDF packing list",p:"High",d:"Build packing list PDF per Figma design."},
+        {sn:169,n:"PDF daily reports",p:"Medium",d:"Build daily reports PDF per Figma design."},
+        {sn:170,n:"PDF custom reports",p:"Medium",d:"Build custom reports PDF per Figma design."},
+        {sn:198,n:"Order summary PDF – print from order details",p:"High",d:"Need to generate and print an order summary PDF from the order details view."},
+        {sn:290,n:"PDFs – should open in new tab on mobile",p:"Low",d:"PDF download links open in the same page on mobile. Should open in a new tab."},
+        {sn:21,n:"Hide print button (PDFs are broken)",p:"Low",d:"Print feature generates incorrect PDFs. Hide button from all screens until fixed."},
+      ]},
+      {label:"Producer · Desktop",tasks:[
+        {sn:46,n:"Harvest / pre-packing list – 'notes' tag hidden when 'today' tag present",p:"Medium",d:"When 'today' tag is present, the 'notes' tag disappears even if notes exist."},
+        {sn:98,n:"H77: Pre-packing – 'filled' status still allows editing amount",p:"Medium",d:"After marking as 'filled', the actual amount field still allows edits."},
+        {sn:197,n:"JU1: Completed orders still appear on daily delivery list",p:"High",d:"Orders marked completed before delivery starts still appear on the delivery list."},
+        {sn:199,n:"Producer – delivery address copy button",p:"High",d:"Add 'copy address' icon so producers can paste addresses into maps easily."},
+        {sn:205,n:"Loading list – 'check all' checkbox unchecks randomly",p:"Medium",d:"'Check all' checkbox in the loading list sometimes unchecks by itself."},
+        {sn:244,n:"Harvest list – order details show wrong icon (delivery vs pick up)",p:"Medium",d:"Viewing an order from the harvest list shows delivery icon for pick up orders."},
+        {sn:272,n:"Y1: Fulfill and charge – 'complete packing' toggle unreliable",p:"High",d:"'Complete packing' toggle randomly turns off while scrolling to fulfill and charge."},
+        {sn:174,n:"Daily delivery – white area in route card not clickable",p:"Low",d:"White area in delivery route card should be clickable to 'start delivery'."},
+      ]},
+      {label:"Producer · Mobile",tasks:[
+        {sn:99,n:"H41: Harvest/pre-pack list – allocate button appears too early",p:"High",d:"'Allocate' button appears before pressing Confirm when status is 'partially filled'."},
+        {sn:100,n:"Harvest/pre-pack partially filled – hide allocate if single order",p:"Low",d:"If only one order exists for a product, hide the 'allocate' section."},
+        {sn:289,n:"Route manager – shows load/start buttons when no routes",p:"Low",d:"'Load trucks' and 'Start delivery' buttons appear even when no routes exist."},
+      ]}
+    ]
+  },
+  {
+    id:"auth-account",name:"Auth & account management",color:"#666460",
+    desc:"Login, sign-up, password reset, session handling, user permissions, profile, and settings bugs.",
+    groups:[
+      {label:"Both · Customer + Producer",tasks:[
+        {sn:340,n:"Order notes text – low contrast, hard to read",p:"",d:"'Order notes for customer' and 'A note from your producer' text is too light."},
+        {sn:341,n:"Customer header – no logout button",p:"",d:"No logout button visible on customer header."},
+        {sn:275,n:"QA: Google sign-up sometimes fails (customer)",p:"",d:"Occasionally an error occurs when customers try to sign up using Google."},
+      ]},
+      {label:"Customer",tasks:[
+        {sn:176,n:"Name change not reflected in order thank you message",p:"High",d:"After changing name in settings, the thank you message still uses the old name."},
+        {sn:94,n:"Phone number required at sign up",p:"High",d:"Add required phone number field to the customer sign up popup."},
+        {sn:292,n:"Profile picture saves without clicking 'save changes'",p:"Low",d:"Uploading a profile picture saves automatically without clicking 'save changes'."},
+        {sn:338,n:"X90: Sign-up address not carried over to home",p:"Medium",d:"Address entered during sign-up doesn't populate the home page address field."},
+      ]},
+      {label:"Producer",tasks:[
+        {sn:179,n:"QA: Sign up – login modal repeated after creating account",p:"",d:"After creating a new producer account, the login modal keeps appearing."},
+        {sn:196,n:"QA: Some accounts immediately logged out on login",p:"",d:"Certain producer accounts are immediately logged out after logging in."},
+        {sn:274,n:"Wrong email at login shows no error – page just reloads",p:"High",d:"Typing wrong email when logging in just reloads the landing page instead of showing an error."},
+        {sn:336,n:"Forgot password – redirects to wrong domain",p:"High",d:"Password reset email link logs user into navoremarket.com instead of sell.navoremarket.com."},
+        {sn:47,n:"J2: Direct link while logged out leads to blank page",p:"Medium",d:"Accessing a direct producer link while logged out leads to a blank page instead of prompting login."},
+        {sn:78,n:"User permissions – conflicting switches not disabled",p:"Low",d:"Permission switches that conflict with the overall permission level should be disabled."},
+        {sn:288,n:"User permissions – log order permission not enforced",p:"Low",d:"Users without 'log order' permission can still log orders."},
+        {sn:24,n:"My Account Settings – missing telephone, bio, communication",p:"Medium",d:"Settings page missing telephone number, bio, and preferred communication section."},
+        {sn:215,n:"QA: Certifications – save without required fields allowed",p:"Low",d:"Producer can save a certification without filling all required fields."},
+      ]}
+    ]
+  },
+  {
+    id:"orders-checkout",name:"Orders & checkout",color:"#c04020",
+    desc:"Order flow bugs, checkout issues, order details, refunds, plan frequency, and inventory edge cases.",
+    groups:[
+      {label:"Customer · Both",tasks:[
+        {sn:50,n:"MOV cancel confirmation shows '#undefined'",p:"Low",d:"Minimum order value cancel confirmation shows '#undefined' instead of order number."},
+        {sn:175,n:"My orders – 'delivering on' copy shown for completed orders",p:"Low",d:"Order list says 'delivering on' for completed orders."},
+        {sn:240,n:"Thank you page – cancel shows 'undefined'",p:"Low",d:"Cancel confirmation popup on thank you page shows 'undefined' instead of order number."},
+        {sn:171,n:"PAUSE: ACH payment – checkout authorization",p:"Unset",d:"ACH payment authorization flow for checkout. Paused."},
+        {sn:201,n:"JU77: Handpicked items low inventory – can't add to cart",p:"High",d:"Handpicked checkout items with too-low inventory appear as an option but can't be added to cart."},
+        {sn:276,n:"QA: Checkout – payment method arrow too close to text",p:"",d:"Arrow too close to 'Credit card' text in add payment method step."},
+        {sn:277,n:"QA: Checkout – 'Save' button causes screen shake",p:"",d:"Screen shakes when clicking 'Save' in add payment method step."},
+      ]},
+      {label:"Customer · Mobile",tasks:[
+        {sn:123,n:"My orders – custom period filter does nothing",p:"Medium",d:"'Custom period' filter in My Orders doesn't actually apply."},
+        {sn:125,n:"My orders – month scroll picker doesn't work",p:"Low",d:"Month scroll picker doesn't work when selecting a custom period filter."},
+        {sn:335,n:"My orders – can't deselect active filter",p:"Medium",d:"After selecting a filter (e.g. 'fulfilled'), clicking it again doesn't deselect it."},
+        {sn:324,n:"Cancel order card – copy too close to buttons",p:"Low",d:"Copy on the cancel order confirmation card is too close to the icons on the buttons."},
+        {sn:1,n:"LP: mobile – checkout issue",p:"",d:"Mobile checkout issue (screen recording only, no description)."},
+        {sn:208,n:"LP: mobile checkout issue (duplicate)",p:"",d:"Duplicate mobile checkout issue ticket."},
+        {sn:259,n:"LP: mobile checkout (duplicate again)",p:"",d:"Duplicate mobile checkout issue ticket."},
+      ]},
+      {label:"Producer · Both",tasks:[
+        {sn:273,n:"Orders list – period filter doesn't work with other filters",p:"High",d:"Period filter in orders list doesn't apply when another filter is already active."},
+        {sn:318,n:"Log order – custom item shows total weight, not pack size",p:"Medium",d:"Custom item on fulfill+charge page shows total weight instead of pack size breakdown."},
+        {sn:245,n:"Manage refund – rejected: layout broken, 'ct' duplicated",p:"Low",d:"Pack size layout broken in rejected refund view. 'ct' duplicated, pricing format wrong."},
+        {sn:14,n:"G67: Refund form – 'missing' tag not visible",p:"Low",d:"'Missing' tag doesn't appear on the refund form for a missing product."},
+        {sn:287,n:"My plan – no way to add payment method",p:"Low",d:"'My plan' page has a payment methods section but no button to add a payment method."},
+        {sn:345,n:"Plan frequency – monthly shows as weekly",p:"Medium",d:"When set to monthly, plan frequency displays as 'weekly'."},
+        {sn:212,n:"Plans – frequency copy always says 'weekly'",p:"Low",d:"Delivery plan frequency label always says 'weekly' even for 2-week or monthly plans."},
+        {sn:256,n:"Delivery plans – zipcodes not sorted",p:"Low",d:"Zipcodes in delivery plan should be sorted, not listed in entry order."},
+        {sn:39,n:"V45: Delivery plan – expired plan still marked 'live'",p:"Medium",d:"Expired delivery plans still marked 'live' after their end date passes."},
+        {sn:33,n:"QA: Pick up location – duplicate action does nothing",p:"Low",d:"'Duplicate location' action in three-dot menu does nothing."},
+        {sn:160,n:"Add plan – 'limit future orders' field shows NaN",p:"Medium",d:"Using the arrow control for 'limit future orders' shows NaN."},
+        {sn:159,n:"On farm pick up order details – empty notes shown",p:"Low",d:"'Internal notes / customer notes' section should be hidden if both are empty."},
+      ]},
+      {label:"Producer · Desktop",tasks:[
+        {sn:250,n:"QA: Orders section – some pages fail to open",p:"Medium",d:"Some pages in the orders section fail to open properly."},
+        {sn:220,n:"QA: Log new order – error after adding a client",p:"Low",d:"Adding a new client and placing an order redirects user to an error screen."},
+        {sn:249,n:"QA: Producer Mobile – log new order leads to error",p:"Low",d:"Creating a new order on mobile leads to an error page."},
+      ]}
+    ]
+  },
+  {
+    id:"products",name:"Products management",color:"#4a7a10",
+    desc:"Product creation, editing, attributes, categories, inventory, and bulk actions.",
+    groups:[
+      {label:"Producer · Both",tasks:[
+        {sn:337,n:"Product attribute – can't edit copy or status",p:"High",d:"Product attributes (copy and status) can't be edited on the Add/Edit product page."},
+        {sn:254,n:"BUG: Can add more than 5 product photos",p:"High",d:"Photo upload allows more than 5 photos even though the limit is 5."},
+        {sn:248,n:"X89: Delete product – shows wrong product name in confirmation",p:"High",d:"Delete confirmation shows 'honey crisp apple' instead of the actual product name."},
+        {sn:162,n:"Customer mobile – hide empty seasonality and recipes",p:"Medium",d:"Seasonality and social media sections should be hidden if producer hasn't added content."},
+        {sn:163,n:"Customer mobile – seasonality layout broken",p:"Medium",d:"Seasonality section layout is broken on customer mobile producer page."},
+      ]},
+      {label:"Producer · Desktop",tasks:[
+        {sn:35,n:"X56: Delete pack size – new pack size breaks display",p:"Medium",d:"Deleting a pack size and creating a new one causes display/price area not to re-render."},
+        {sn:219,n:"QA: Bulk add products – error with template",p:"Low",d:"Bulk add products from a template causes an error."},
+        {sn:217,n:"QA: Pre-packing history – screen empty, search causes error",p:"Low",d:"Pre-packing history screen is empty. Searching redirects to an error screen."},
+        {sn:214,n:"QA: Custom reports – print/download broken, apply button misaligned",p:"Low",d:"Print and download buttons don't work on custom reports. Apply button is misaligned."},
+        {sn:34,n:"QA: Custom report download does nothing",p:"",d:"Clicking 'download report' on the Custom Reports page does nothing."},
+        {sn:30,n:"QA: Daily report – date in PDF is wrong",p:"",d:"Daily report PDF shows incorrect date. Should show today's date."},
+      ]}
+    ]
+  },
+  {
+    id:"landing-page",name:"Landing page",color:"#4a40b0",
+    desc:"navoremarket.com: new design, 'As Seen On' section, newsletter popup, login button, mobile issues, and bugs.",
+    groups:[
+      {label:"New features / design",tasks:[
+        {sn:9,n:"[DEV] New Landing Page – implement approved design",p:"Critical",d:"Full new LP design approved by client. Move from design to dev and implement."},
+        {sn:8,n:"'As Seen On' press coverage section",p:"Critical",d:"Add 'As Seen On' section to the homepage to showcase press coverage."},
+        {sn:29,n:"QA: No Login button on landing page",p:"",d:"Neither customer nor producer landing page has a Login button."},
+        {sn:346,n:"[Ready to do] Signed-in home page – new design ideas",p:"Unset",d:"New content design for the signed-in customer home page. Brainstorm in Figma ongoing."},
+        {sn:343,n:"Newsletter email sign-up popup",p:"Unset",d:"Design and implement a popup on the landing page to collect email addresses."},
+        {sn:11,n:"Add user names to Brevo contact list",p:"",d:"Sync first names for existing Navore accounts into Brevo for email personalization."},
+      ]},
+      {label:"Bugs / UX",tasks:[
+        {sn:7,n:"QA: 'Top producers' and 'Top products' pages unresponsive",p:"",d:"Clicking these sometimes causes indefinite loading or page freeze."},
+        {sn:17,n:"Homepage – large white space between sections",p:"",d:"Visible gap between 'Top products' and 'Your vendors' sections."},
+        {sn:28,n:"Customer survey – desktop landing page bugs",p:"Low",d:"Unable to type address, 'Nutches' text, product images not loading in carousel."},
+        {sn:283,n:"QA: Address modal moves while typing",p:"",d:"The address modal shifts position while user types in the address field (logged-out LP)."},
+        {sn:325,n:"Storefront news – clicking producer name leads to empty storefront",p:"High",d:"Clicking a producer's name in the news section leads to a storefront with no data."},
+        {sn:10,n:"LP: Delivery search address – wrong prompt on mode switch",p:"High",d:"Switching to delivery mode prompts for address entry incorrectly."},
+        {sn:18,n:"Non-wholesale storefront – 'place a standard order' does nothing",p:"",d:"Clicking 'place a standard order' on the wholesale tab of a non-wholesale producer does nothing."},
+      ]}
+    ]
+  },
+  {
+    id:"misc",name:"Miscellaneous / standalone",color:"#6a6860",
+    desc:"Bugs and tasks that don't fit a specific topic: mobile glitches, performance, meta tags, documentation.",
+    groups:[
+      {label:"Customer · Mobile",tasks:[
+        {sn:126,n:"Mobile – menu bar icon highlights missing",p:"Low",d:"Cart tab and notification tab don't highlight when selected."},
+        {sn:127,n:"Mobile – switching tabs glitch",p:"Low",d:"Glitchy animation when switching tabs. Cart number glitches. Desktop image appears on home briefly."},
+        {sn:213,n:"P6: Producers Nearby – layout off, only 3 pictures",p:"High",d:"Producers Nearby section on customer home has layout issues, showing only 3 pictures."},
+        {sn:79,n:"Design: Image sizing / aspect ratio unpredictable",p:"",d:"Unpredictable aspect ratio on product/producer images causes weird display."},
+      ]},
+      {label:"Producer · Mobile",tasks:[
+        {sn:224,n:"Producer Mobile – scrolling doesn't work like dashboard",p:"Medium",d:"Page scrolling should hide the toolbar on scroll like the dashboard. Most pages don't."},
+        {sn:239,n:"Producer Mobile – universal scroll behavior",p:"High",d:"Weird/inconsistent scroll behavior across pages on mobile."},
+        {sn:122,n:"Producer Mobile – touch area too small for toggles/dropdowns",p:"High",d:"Touch areas too small for switch toggles and dropdowns on mobile."},
+        {sn:286,n:"Producer Mobile – recipe page save redirects to wrong menu",p:"Low",d:"After saving a recipe, user goes to 'Products' menu instead of Recipes."},
+      ]},
+      {label:"Producer · Desktop",tasks:[
+        {sn:180,n:"QA: Customer header – sometimes unresponsive",p:"",d:"Clicking header buttons sometimes causes the page to become unresponsive."},
+        {sn:181,n:"QA: Customer search – producer page slow to open",p:"",d:"Clicking on a producer in search results takes too long to open their page."},
+        {sn:182,n:"QA: Producer home '+' – added tools disappear",p:"",d:"Added dashboard tools disappear after a few seconds."},
+        {sn:183,n:"QA: Customer header – cart icon turns header white",p:"",d:"Header background turns white when clicking the cart icon."},
+        {sn:225,n:"QA: Producer home – buttons lead to error page",p:"High",d:"'1 new order', 'order list', and 'pick up' buttons on producer home all lead to an error page."},
+        {sn:48,n:"Producer Desktop – seasonality shortcut goes to wrong page",p:"Low",d:"Dashboard seasonality shortcut navigates to storefront settings instead of seasonality page."},
+        {sn:22,n:"Draft new message – contact list shows own name",p:"Low",d:"Producer's 'new message' contact list shows their own name repeated instead of wholesale customers."},
+      ]},
+      {label:"Technical / infrastructure",tasks:[
+        {sn:226,n:"C1: Create general documentation + backend functions export",p:"High",d:"Create general documentation and export backend function documentation."},
+        {sn:36,n:"C2: Investigate backend function",p:"",d:"Backend function investigation task."},
+        {sn:243,n:"Facebook App Violation – og:image and meta tags",p:"",d:"Meta Sharing Debugger warnings: og:image should be explicitly set."},
+        {sn:40,n:"BUG: Guest meeting form – 'What you sell' field broken",p:"",d:"'What you sell' field in the meeting form is broken for non-logged-in users on prod."},
+        {sn:41,n:"BUG: Customer – editing address error",p:"",d:"Error occurs when a logged-in customer tries to edit a saved address."},
+        {sn:42,n:"BUG: Customer – unable to search full new address",p:"",d:"Address search field doesn't support entering a complete new address on certain screens."},
+      ]}
+    ]
+  }
+];
+
+function priClass(p){
+  if(p==="Critical") return "tag t-crit";
+  if(p==="High")     return "tag t-high";
+  if(p==="Medium")   return "tag t-med";
+  if(p==="Low")      return "tag t-low";
+  return "tag t-unset";
+}
+
+let activePri = "all";
+let searchQ   = "";
+
+function taskVisible(t){
+  if(activePri !== "all"){
+    const tp = t.p || "Unset";
+    if(tp !== activePri) return false;
+  }
+  if(searchQ){
+    const q = searchQ.toLowerCase();
+    if(!t.n.toLowerCase().includes(q) && !t.d.toLowerCase().includes(q)) return false;
+  }
+  return true;
+}
+
+// Track open state per topic
+const openState = {};
+
+function render(){
+  let totalVisible = 0;
+  const container = document.getElementById("topics");
+  container.innerHTML = "";
+
+  TOPICS.forEach((topic, ti) => {
+    let topicCount = 0;
+    topic.groups.forEach(g => g.tasks.forEach(t => { if(taskVisible(t)) topicCount++; }));
+    totalVisible += topicCount;
+
+    const div = document.createElement("div");
+    div.className = "topic" + (topicCount === 0 ? " hidden" : "");
+
+    const isOpen = openState[ti] || (searchQ && topicCount > 0);
+
+    div.innerHTML = `
+      <div class="topic-hdr${isOpen ? " open" : ""}" onclick="toggleTopic(${ti})">
+        <span class="topic-dot" style="background:${topic.color}"></span>
+        <span class="topic-name">${topic.name}</span>
+        <span class="topic-desc-inline">${topic.desc}</span>
+        <span class="topic-count">${topicCount} task${topicCount !== 1 ? "s" : ""}</span>
+        <span class="topic-caret${isOpen ? " open" : ""}">▶</span>
+      </div>
+      <div class="topic-body${isOpen ? " open" : ""}">
+        ${topic.groups.map(g => {
+          const vt = g.tasks.filter(taskVisible);
+          if(!vt.length) return "";
+          return `<div class="subgroup">
+            <div class="subgroup-hdr">${g.label} &nbsp;·&nbsp; ${vt.length} task${vt.length !== 1 ? "s" : ""}</div>
+            ${vt.map(t => `
+              <div class="task-row">
+                <div class="task-name">#${t.sn} &nbsp; ${t.n}</div>
+                <div class="task-desc">${t.d}</div>
+                <div class="task-tags"><span class="${priClass(t.p)}">${t.p || "No priority"}</span></div>
+              </div>`).join("")}
+          </div>`;
+        }).join("")}
+      </div>`;
+
+    container.appendChild(div);
+  });
+
+  document.getElementById("rc").textContent =
+    `${totalVisible} task${totalVisible !== 1 ? "s" : ""} across ${TOPICS.length} topics`;
+
+  if(totalVisible === 0){
+    container.innerHTML = `<div class="empty-msg">No tasks match your filters.</div>`;
+  }
+}
+
+window.toggleTopic = function(ti){
+  openState[ti] = !openState[ti];
+  render();
+};
+
+document.querySelectorAll("[data-p]").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("[data-p]").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    activePri = chip.dataset.p;
+    render();
+  });
+});
+
+document.getElementById("sq").addEventListener("input", e => {
+  searchQ = e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
